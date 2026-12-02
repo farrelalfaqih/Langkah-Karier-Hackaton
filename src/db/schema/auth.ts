@@ -33,6 +33,10 @@ export const users = pgTable(
       withTimezone: true,
     }),
 
+    notificationsSeenAt: timestamp('notifications_seen_at', {
+      withTimezone: true,
+    }),
+
     deletedAt: timestamp('deleted_at', {
       withTimezone: true,
     }),

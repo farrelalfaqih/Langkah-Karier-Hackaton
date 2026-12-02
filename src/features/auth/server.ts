@@ -19,6 +19,7 @@ export interface SessionUserProfile {
   leaderboardVisible: boolean
   leaderboardAlias: string | null
   emailVerifiedAt: Date | null
+  notificationsSeenAt: Date | null
   updatedAt: Date
   avatarUrl: string | null
   hasGoogle: boolean
@@ -60,6 +61,7 @@ export async function getCurrentSessionUser(): Promise<SessionUserProfile | null
     leaderboardVisible: user.leaderboardVisible,
     leaderboardAlias: user.leaderboardAlias,
     emailVerifiedAt: user.emailVerifiedAt,
+    notificationsSeenAt: user.notificationsSeenAt,
     updatedAt: user.updatedAt,
     avatarUrl: user.avatarUrl,
     hasGoogle: Boolean(user.googleSub),
