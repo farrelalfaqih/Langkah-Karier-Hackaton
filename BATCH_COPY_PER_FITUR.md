@@ -44,7 +44,7 @@ function Copy-BatchItem {
 
 - [x] **Step 0:** Fondasi Minimal (Config, DB Schema, UI Dasar, Styling)
 - [x] **Step 1:** Fitur Login, Register & Auth (`auth`)
-- [ ] **Step 2:** Profil & Pengaturan Akun (`account`)
+- [x] **Step 2:** Profil & Pengaturan Akun (`account`)
 - [ ] **Step 3:** Landing Page & Navigasi Publik (`homepage`, `layout`, `seo`)
 - [ ] **Step 4:** Dashboard Shell, Notifikasi & Smart Todos (`dashboard`, `notifications`, `todos`)
 - [ ] **Step 5:** Wallet, Kredit & Pembayaran Duitku (`wallet`, `payment`)
