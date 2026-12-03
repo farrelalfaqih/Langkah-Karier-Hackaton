@@ -1,31 +1,15 @@
 import type { MetadataRoute } from "next";
 import { careerGuides } from '@/lib/content/career-guides'
+import { isFeatureEnabled } from '@/lib/features'
 
 const baseUrl = 'https://langkahkarier.biz.id'
 export const dynamic = 'force-dynamic'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  let articles = careerGuides
-  let tryouts: Array<{ slug: string; updatedAt: string }> = []
-  let trainingPrograms: Array<{ slug: string; updatedAt: string }> = []
-  try {
-    const { listPublishedBlogArticles } = await import('@/features/blog/services/blog.service')
-    articles = await listPublishedBlogArticles()
-  } catch {
-    // Build dan pengujian tanpa database tetap mendapat sitemap artikel bawaan.
-  }
-  try {
-    const { listPublishedTryouts } = await import('@/features/tryouts/service')
-    tryouts = await listPublishedTryouts()
-  } catch {
-    // Tryout publik ditambahkan saat database produksi tersedia.
-  }
-  try {
-    const { listTrainingProgramsForSitemap } = await import('@/features/training/service')
-    trainingPrograms = await listTrainingProgramsForSitemap()
-  } catch {
-    // Program pelatihan publik ditambahkan saat database produksi tersedia.
-  }
+  const articles = careerGuides
+  const tryouts: Array<{ slug: string; updatedAt: string }> = []
+  const trainingPrograms: Array<{ slug: string; updatedAt: string }> = []
+  void isFeatureEnabled
   const staticPages: MetadataRoute.Sitemap = [
     {
       url: `${baseUrl}/`,

@@ -4,8 +4,7 @@ import { z } from 'zod'
 
 import { db } from '@/db'
 import { users } from '@/db/schema/auth'
-import { getCurrentSessionUser } from '@/features/auth/server'
-import { parseJsonBody } from '@/lib/http/parse-json'
+import { getCurrentUser } from '@/features/auth/server'
 
 const LEADERBOARD_ALIAS_REGEX = /^[A-Za-z0-9 ._]+$/
 
@@ -80,7 +79,7 @@ function normalizeLeaderboardAlias(value: string | null | undefined): string | n
 }
 
 export async function PATCH(request: Request) {
-  const currentUser = await getCurrentSessionUser()
+  const currentUser = await getCurrentUser()
 
   if (!currentUser) {
     return NextResponse.json(
@@ -90,20 +89,36 @@ export async function PATCH(request: Request) {
   }
 
   try {
-    const parsed = await parseJsonBody(
-      request,
-      requestSchema,
-      'Data profil tidak valid.',
-    )
+    const parsed = requestSchema.safeParse(await request.json())
 
-    if (!parsed.ok) {
-      return parsed.response
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? 'Data profil tidak valid.' },
+        { status: 400 },
+      )
     }
 
     const hasFullName = parsed.data.fullName !== undefined
     const hasLeaderboard =
       parsed.data.leaderboardVisible !== undefined ||
       parsed.data.leaderboardAlias !== undefined
+
+    const [account] = await db
+      .select({
+        fullName: users.fullName,
+        leaderboardVisible: users.leaderboardVisible,
+        leaderboardAlias: users.leaderboardAlias,
+      })
+      .from(users)
+      .where(eq(users.id, currentUser.id))
+      .limit(1)
+
+    if (!account) {
+      return NextResponse.json(
+        { error: 'Akun tidak ditemukan.' },
+        { status: 404 },
+      )
+    }
 
     const updateValues: {
       fullName?: string
@@ -116,7 +131,7 @@ export async function PATCH(request: Request) {
 
     if (hasFullName) {
       const fullName = normalizeFullName(parsed.data.fullName!)
-      if (!hasLeaderboard && normalizeFullName(currentUser.fullName ?? '') === fullName) {
+      if (!hasLeaderboard && normalizeFullName(account.fullName ?? '') === fullName) {
         return NextResponse.json(
           { error: 'Nama baru sama dengan nama yang sedang digunakan.' },
           { status: 400 },
@@ -126,11 +141,11 @@ export async function PATCH(request: Request) {
     }
 
     if (hasLeaderboard) {
-      const nextVisible = parsed.data.leaderboardVisible ?? currentUser.leaderboardVisible
+      const nextVisible = parsed.data.leaderboardVisible ?? account.leaderboardVisible
       const nextAlias =
         parsed.data.leaderboardAlias !== undefined
           ? normalizeLeaderboardAlias(parsed.data.leaderboardAlias)
-          : currentUser.leaderboardAlias
+          : account.leaderboardAlias
 
       if (nextVisible && !nextAlias) {
         return NextResponse.json(

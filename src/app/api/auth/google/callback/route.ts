@@ -12,7 +12,6 @@ import {
   SESSION_TTL_SECONDS,
 } from '@/lib/auth/session'
 import {
-  buildGoogleAppUrl,
   decodeGoogleOauthFlow,
   exchangeGoogleCode,
   getGoogleRedirectUri,
@@ -35,7 +34,7 @@ class GoogleAuthUserError extends Error {}
 export async function GET(request: NextRequest) {
   const loginWithError = (message: string) =>
     NextResponse.redirect(
-      buildGoogleAppUrl(`/login?error=${encodeURIComponent(message)}`, request.url),
+      new URL(`/login?error=${encodeURIComponent(message)}`, request.url),
     )
 
   const cookieFlags = {
@@ -114,13 +113,13 @@ export async function GET(request: NextRequest) {
       try {
         const target = await connectGoogleToAccount(currentUser.id, profile)
         return clearStateCookie(
-          NextResponse.redirect(buildGoogleAppUrl(target, request.url)),
+          NextResponse.redirect(new URL(target, request.url)),
         )
       } catch (error) {
         if (error instanceof GoogleAuthUserError) {
           return clearStateCookie(
             NextResponse.redirect(
-              buildGoogleAppUrl(
+              new URL(
                 `/dashboard/profil?google=error&msg=${encodeURIComponent(error.message)}`,
                 request.url,
               ),
@@ -146,7 +145,7 @@ export async function GET(request: NextRequest) {
     const token = await createSession(account.id)
 
     const response = NextResponse.redirect(
-      buildGoogleAppUrl(safeAuthNext(flow.next), request.url),
+      new URL(safeAuthNext(flow.next), request.url),
     )
     response.cookies.set({
       name: SESSION_COOKIE_NAME,

@@ -4,7 +4,6 @@ import { db } from '@/db'
 import { getCurrentUser } from '@/features/auth/server'
 import { UpdateTodoSchema } from '@/features/todos/schemas/todo.schema'
 import { deleteTodo, updateTodo } from '@/features/todos/services/todo.service'
-import { parseJsonBody } from '@/lib/http/parse-json'
 
 export const runtime = 'nodejs'
 
@@ -27,10 +26,11 @@ export async function PATCH(
     return NextResponse.json({ error: 'Tugas tidak valid.' }, { status: 400 })
   }
 
-  const parsed = await parseJsonBody(request, UpdateTodoSchema, 'Data tidak valid.')
+  const body = await request.json().catch(() => null)
+  const parsed = UpdateTodoSchema.safeParse(body)
 
-  if (!parsed.ok) {
-    return parsed.response
+  if (!parsed.success) {
+    return NextResponse.json({ error: 'Data tidak valid.' }, { status: 400 })
   }
 
   const result = await updateTodo(user.id, todoId, {

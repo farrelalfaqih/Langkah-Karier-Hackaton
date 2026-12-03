@@ -34,18 +34,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Silakan masuk terlebih dahulu.' }, { status: 401 })
   }
 
-  let body: Record<string, unknown> | null = null
-  try {
-    const raw = await request.json()
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-      return NextResponse.json({ error: 'Data tugas tidak valid.' }, { status: 400 })
-    }
-    body = raw as Record<string, unknown>
-  } catch {
-    return NextResponse.json({ error: 'Format body JSON tidak valid.' }, { status: 400 })
-  }
-
-  if (body.mode === 'feature') {
+  const body = await request.json().catch(() => null)
+  if (body && typeof body === 'object' && body.mode === 'feature') {
     const parsedFeature = CreateFeatureTargetSchema.safeParse(body)
     if (!parsedFeature.success) {
       return NextResponse.json(

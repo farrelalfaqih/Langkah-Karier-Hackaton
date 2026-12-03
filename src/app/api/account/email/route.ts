@@ -4,7 +4,6 @@ import { z } from 'zod'
 
 import { db } from '@/db'
 import { users } from '@/db/schema/auth'
-import { consumeWindowRateLimit } from '@/features/auth/security/rate-limit-store'
 import { getCurrentUser } from '@/features/auth/server'
 import {
   cancelEmailChangeRequest,
@@ -14,17 +13,10 @@ import {
 } from '@/lib/auth/email-change'
 import { verifyPassword } from '@/lib/auth/password'
 import { sendEmailChangeVerificationEmail } from '@/lib/email/resend'
-import { parseJsonBody } from '@/lib/http/parse-json'
-
-const EMAIL_RATE_LIMIT_MAX = 5
-const EMAIL_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000
 
 const requestSchema = z.object({
   newEmail: z.string().trim().email('Format email baru tidak valid.'),
-  currentPassword: z
-    .string()
-    .min(1, 'Password saat ini wajib diisi.')
-    .max(200, 'Password terlalu panjang.'),
+  currentPassword: z.string().min(1, 'Password saat ini wajib diisi.'),
 })
 
 export async function POST(request: Request) {
@@ -38,24 +30,12 @@ export async function POST(request: Request) {
   }
 
   try {
-    const parsed = await parseJsonBody(request, requestSchema, 'Data tidak valid.')
+    const parsed = requestSchema.safeParse(await request.json())
 
-    if (!parsed.ok) {
-      return parsed.response
-    }
-
-    const rateLimit = await consumeWindowRateLimit({
-      key: `account-email:${currentUser.id}`,
-      limit: EMAIL_RATE_LIMIT_MAX,
-      windowMs: EMAIL_RATE_LIMIT_WINDOW_MS,
-    })
-    if (!rateLimit.allowed) {
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: 'Terlalu banyak percobaan ubah email. Tunggu beberapa saat lalu coba lagi.' },
-        {
-          status: 429,
-          headers: { 'Retry-After': String(rateLimit.retryAfterSeconds) },
-        },
+        { error: parsed.error.issues[0]?.message ?? 'Data tidak valid.' },
+        { status: 400 },
       )
     }
 

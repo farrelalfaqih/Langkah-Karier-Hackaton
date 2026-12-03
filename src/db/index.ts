@@ -19,11 +19,21 @@ if (!databaseUrl) {
   throw new Error('DATABASE_URL is not configured')
 }
 
-export const sql = postgres(databaseUrl, {
-  max: Number(process.env.DB_POOL_MAX ?? 8),
-  idle_timeout: 20,
-  connect_timeout: 10,
-})
+const globalForDb = globalThis as unknown as {
+  __lkPostgresClient?: ReturnType<typeof postgres>
+}
+
+export const sql =
+  globalForDb.__lkPostgresClient ??
+  postgres(databaseUrl, {
+    max: Number(process.env.DB_POOL_MAX ?? 8),
+    idle_timeout: 20,
+    connect_timeout: 10,
+  })
+
+if (process.env.NODE_ENV !== 'production') {
+  globalForDb.__lkPostgresClient = sql
+}
 
 export const db = drizzle(sql, {
   schema: {

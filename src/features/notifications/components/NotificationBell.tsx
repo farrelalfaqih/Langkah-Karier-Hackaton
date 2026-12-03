@@ -67,18 +67,8 @@ export function NotificationBell() {
     try {
       const response = await fetch('/api/notifications', { cache: 'no-store' })
       if (!response.ok) throw new Error('gagal')
-      const body = (await response.json()) as { items?: NotificationItem[]; lastSeenAt?: number }
+      const body = (await response.json()) as { items?: NotificationItem[] }
       setItems(Array.isArray(body.items) ? body.items : [])
-      const serverSeen = typeof body.lastSeenAt === 'number' && Number.isFinite(body.lastSeenAt)
-        ? body.lastSeenAt
-        : 0
-      if (serverSeen > 0) {
-        setLastSeen((prev) => {
-          const merged = Math.max(prev, serverSeen)
-          if (merged > prev) writeSeen(merged)
-          return merged
-        })
-      }
       setStatus('ready')
     } catch {
       setStatus((current) => (current === 'ready' ? current : 'error'))
@@ -124,7 +114,6 @@ export function NotificationBell() {
     const now = Date.now()
     setLastSeen(now)
     writeSeen(now)
-    void fetch('/api/notifications', { method: 'POST', credentials: 'same-origin' }).catch(() => {})
     setOpen(true)
     if (now - fetchedAtRef.current > REFETCH_ON_OPEN_AFTER_MS) void load()
   }

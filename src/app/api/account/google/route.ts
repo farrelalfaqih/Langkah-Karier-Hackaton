@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 
 import { db } from '@/db'
 import { users } from '@/db/schema/auth'
-import { getCurrentSessionUser } from '@/features/auth/server'
+import { getCurrentUser } from '@/features/auth/server'
 
 export const runtime = 'nodejs'
 
@@ -13,7 +13,7 @@ export const runtime = 'nodejs'
  * Google, akun tidak akan bisa diakses siapa pun.
  */
 export async function DELETE() {
-  const currentUser = await getCurrentSessionUser()
+  const currentUser = await getCurrentUser()
 
   if (!currentUser) {
     return NextResponse.json(
@@ -23,14 +23,30 @@ export async function DELETE() {
   }
 
   try {
-    if (!currentUser.hasGoogle) {
+    const [account] = await db
+      .select({
+        googleSub: users.googleSub,
+        passwordHash: users.passwordHash,
+      })
+      .from(users)
+      .where(eq(users.id, currentUser.id))
+      .limit(1)
+
+    if (!account) {
+      return NextResponse.json(
+        { error: 'Data akun tidak ditemukan.' },
+        { status: 404 },
+      )
+    }
+
+    if (!account.googleSub) {
       return NextResponse.json(
         { error: 'Akunmu belum tertaut ke Google.' },
         { status: 400 },
       )
     }
 
-    if (!currentUser.hasPassword) {
+    if (!account.passwordHash) {
       return NextResponse.json(
         {
           error:

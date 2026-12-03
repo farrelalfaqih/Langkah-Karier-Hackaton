@@ -4,27 +4,16 @@ import { z } from 'zod'
 
 import { db } from '@/db'
 import { sessions, users } from '@/db/schema/auth'
-import { consumeWindowRateLimit } from '@/features/auth/security/rate-limit-store'
 import { getCurrentUser } from '@/features/auth/server'
 import { hashPassword, verifyPassword } from '@/lib/auth/password'
 import { SESSION_COOKIE_NAME } from '@/lib/auth/session'
-import { parseJsonBody } from '@/lib/http/parse-json'
-
-const PASSWORD_RATE_LIMIT_MAX = 5
-const PASSWORD_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000
 
 const requestSchema = z.object({
   // Wajib hanya saat mengganti password yang sudah ada; akun Google tanpa
   // password boleh mengosongkannya (mode setel password pertama).
   currentPassword: z.string().max(200).optional(),
-  newPassword: z
-    .string()
-    .min(8, 'Password baru minimal 8 karakter.')
-    .max(200, 'Password baru maksimal 200 karakter.'),
-  confirmPassword: z
-    .string()
-    .min(1, 'Konfirmasi password wajib diisi.')
-    .max(200, 'Konfirmasi password terlalu panjang.'),
+  newPassword: z.string().min(8, 'Password baru minimal 8 karakter.'),
+  confirmPassword: z.string().min(1, 'Konfirmasi password wajib diisi.'),
 }).refine((data) => data.newPassword === data.confirmPassword, {
   message: 'Konfirmasi password baru tidak sama.',
   path: ['confirmPassword'],
@@ -41,24 +30,12 @@ export async function POST(request: Request) {
   }
 
   try {
-    const parsed = await parseJsonBody(request, requestSchema, 'Data tidak valid.')
+    const parsed = requestSchema.safeParse(await request.json())
 
-    if (!parsed.ok) {
-      return parsed.response
-    }
-
-    const rateLimit = await consumeWindowRateLimit({
-      key: `account-password:${currentUser.id}`,
-      limit: PASSWORD_RATE_LIMIT_MAX,
-      windowMs: PASSWORD_RATE_LIMIT_WINDOW_MS,
-    })
-    if (!rateLimit.allowed) {
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: 'Terlalu banyak percobaan ubah password. Tunggu beberapa saat lalu coba lagi.' },
-        {
-          status: 429,
-          headers: { 'Retry-After': String(rateLimit.retryAfterSeconds) },
-        },
+        { error: parsed.error.issues[0]?.message ?? 'Data tidak valid.' },
+        { status: 400 },
       )
     }
 

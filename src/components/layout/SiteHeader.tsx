@@ -1,9 +1,14 @@
 import Link from 'next/link'
+import { ArrowRight } from 'lucide-react'
+import { getCurrentUser } from '@/features/auth/server'
 import { BrandLogo } from '@/components/ui/brand-logo'
-import { SiteHeaderActions } from './SiteHeaderActions'
+import { ThemeToggle } from '@/components/ui/theme-toggle'
+import { MobileMenu } from './MobileMenu'
 import SectionLink from './SectionLink'
 
-export function SiteHeader() {
+export async function SiteHeader() {
+  const user = await getCurrentUser()
+
   return (
     <header className="sticky top-0 z-50 w-full border-b border-[color:var(--hx-edf2fa)] bg-white/95 backdrop-blur-md print:hidden">
       <nav
@@ -42,7 +47,37 @@ export function SiteHeader() {
           </Link>
         </div>
 
-        <SiteHeaderActions />
+        <div className="hidden shrink-0 items-center gap-3 lg:flex">
+          <ThemeToggle />
+          {user ? (
+            <Link
+              href="/dashboard"
+              className="site-header-button whitespace-nowrap"
+            >
+              Dashboard
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          ) : (
+            <>
+              <Link
+                href="/login?next=/dashboard"
+                className="site-nav-link whitespace-nowrap"
+              >
+                Masuk
+              </Link>
+
+              <Link
+                href="/register?next=/dashboard/analisis-baru"
+                className="site-header-button whitespace-nowrap"
+              >
+                Mulai Sekarang
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </>
+          )}
+        </div>
+
+        <MobileMenu signedIn={Boolean(user)} />
       </nav>
     </header>
   )

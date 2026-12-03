@@ -7,6 +7,7 @@ import { ActivityIcon, BookOpenTextIcon, BookOpenCheckIcon, BriefcaseBusinessIco
 import * as React from 'react'
 import { NotificationBell } from '@/features/notifications/components/NotificationBell'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
+import { isFeatureEnabled, type FeatureKey } from '@/lib/features'
 import { cn } from '@/lib/utils'
 
 interface DashboardShellProps {
@@ -30,16 +31,25 @@ interface DashboardShellProps {
   }
 }
 
-const primaryItems = [
+const allPrimaryItems: Array<{
+  href: string
+  label: string
+  icon: React.ComponentType<{ className?: string }>
+  aliases?: string[]
+  exact?: boolean
+  feature?: FeatureKey
+}> = [
   { href: '/dashboard', label: 'Dashboard', icon: HomeIcon, exact: true },
-  { href: '/dashboard/riwayat', label: 'Analisis CV', icon: FileTextIcon, aliases: ['/dashboard/analisis', '/dashboard/analisis-baru'] },
-  { href: '/dashboard/buat-cv', label: 'CV Saya', icon: FilePenLineIcon },
-  { href: '/dashboard/kelas', label: 'Kelas Persiapan', icon: MonitorPlayIcon },
-  { href: '/dashboard/tryout', label: 'Tryout & Psikotes', icon: BookOpenCheckIcon },
-  { href: '/dashboard/bootcamp', label: 'Bootcamp & Pelatihan', icon: GraduationCapIcon },
-  { href: '/dashboard/lamaran', label: 'Tracker Lamaran', icon: CalendarCheckIcon },
-  { href: '/dashboard/saldo', label: 'Paket & Kredit', icon: WalletCardsIcon },
+  { href: '/dashboard/riwayat', label: 'Analisis CV', icon: FileTextIcon, aliases: ['/dashboard/analisis', '/dashboard/analisis-baru'], feature: 'analysis' },
+  { href: '/dashboard/buat-cv', label: 'CV Saya', icon: FilePenLineIcon, feature: 'resumeBuilder' },
+  { href: '/dashboard/kelas', label: 'Kelas Persiapan', icon: MonitorPlayIcon, feature: 'learning' },
+  { href: '/dashboard/tryout', label: 'Tryout & Psikotes', icon: BookOpenCheckIcon, feature: 'tryouts' },
+  { href: '/dashboard/bootcamp', label: 'Bootcamp & Pelatihan', icon: GraduationCapIcon, feature: 'training' },
+  { href: '/dashboard/lamaran', label: 'Tracker Lamaran', icon: CalendarCheckIcon, feature: 'jobApplications' },
+  { href: '/dashboard/saldo', label: 'Paket & Kredit', icon: WalletCardsIcon, feature: 'wallet' },
 ]
+
+const primaryItems = allPrimaryItems.filter((item) => !item.feature || isFeatureEnabled(item.feature))
 
 function NavLink({ href, label, icon: Icon, aliases = [], exact = false, onClick }: {
   href: string

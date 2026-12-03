@@ -50,18 +50,6 @@ export function getGoogleRedirectUri(): string {
   return `${getGoogleOAuthAppUrl()}/api/auth/google/callback`
 }
 
-/** Membangun URL aplikasi dari APP_URL/NEXT_PUBLIC_APP_URL agar redirect konsisten di balik proxy. */
-export function buildGoogleAppUrl(path: string, fallbackRequestUrl?: string): URL {
-  try {
-    return new URL(path, `${getGoogleOAuthAppUrl()}/`)
-  } catch {
-    if (fallbackRequestUrl) {
-      return new URL(path, fallbackRequestUrl)
-    }
-    throw new Error('APP_URL atau NEXT_PUBLIC_APP_URL belum dikonfigurasi dengan URL yang valid.')
-  }
-}
-
 export function generateState(): string {
   return crypto.randomBytes(24).toString('base64url')
 }

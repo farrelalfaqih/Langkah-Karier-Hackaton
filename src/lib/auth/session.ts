@@ -12,7 +12,7 @@ async function getDb(client?: SessionDbClient): Promise<SessionDbClient> {
 }
 
 export const SESSION_COOKIE_NAME = 'lk_session'
-export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7
+export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30
 
 export function generateSessionToken(): string {
   return crypto.randomBytes(32).toString('base64url')

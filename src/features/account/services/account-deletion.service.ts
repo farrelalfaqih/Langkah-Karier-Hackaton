@@ -35,14 +35,11 @@ export const ACCOUNT_DELETION_TTL_SECONDS = 30 * 60
 export const ACCOUNT_DELETION_RATE_LIMIT_MAX = 3
 export const ACCOUNT_DELETION_RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000
 
-const DEFAULT_STORAGE_ROOT =
-  process.env.STORAGE_ROOT?.trim() || '/var/lib/langkahkarier/storage'
-
 export const ACCOUNT_STORAGE_ROOTS = {
   cv: CV_STORAGE_ROOT,
-  shareProofs: path.join(DEFAULT_STORAGE_ROOT, 'share-proofs'),
-  campaignProofs: path.join(DEFAULT_STORAGE_ROOT, 'campaign-proofs'),
-  resumeDocuments: path.join(DEFAULT_STORAGE_ROOT, 'resume-documents'),
+  shareProofs: '/var/lib/langkahkarier/storage/share-proofs',
+  campaignProofs: '/var/lib/langkahkarier/storage/campaign-proofs',
+  resumeDocuments: '/var/lib/langkahkarier/storage/resume-documents',
 } as const
 
 export interface AccountDeletionStorageRoots {

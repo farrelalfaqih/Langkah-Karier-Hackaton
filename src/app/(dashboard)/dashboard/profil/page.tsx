@@ -2,8 +2,8 @@ import type { Metadata } from 'next'
 import { and, desc, eq, gt, isNull } from 'drizzle-orm'
 
 import { db } from '@/db'
-import { emailChangeRequests } from '@/db/schema/auth'
-import { isAdminEmail, requireSessionUser } from '@/features/auth/server'
+import { emailChangeRequests, users } from '@/db/schema/auth'
+import { isAdminEmail, requireUser } from '@/features/auth/server'
 import { isGoogleOAuthConfigured } from '@/lib/auth/google-oauth'
 import { ProfileSettingsForm } from '@/features/account/components/ProfileSettingsForm'
 import { getResumeAiPassSummary } from '@/features/resume-builder/services/resume-ai-pass.service'
@@ -18,11 +18,26 @@ export default async function ProfilePage({
 }: {
   searchParams: Promise<{ google?: string; msg?: string }>
 }) {
-  const currentUser = await requireSessionUser('/dashboard/profil')
+  const currentUser = await requireUser('/dashboard/profil')
   const { google: googleParam, msg: googleMessage } = await searchParams
   const now = new Date()
 
-  const [[pendingEmail], plan, credits] = await Promise.all([
+  const [[account], [pendingEmail], plan, credits] = await Promise.all([
+    db
+      .select({
+        email: users.email,
+        fullName: users.fullName,
+        leaderboardVisible: users.leaderboardVisible,
+        leaderboardAlias: users.leaderboardAlias,
+        emailVerifiedAt: users.emailVerifiedAt,
+        updatedAt: users.updatedAt,
+        googleSub: users.googleSub,
+        avatarUrl: users.avatarUrl,
+        passwordHash: users.passwordHash,
+      })
+      .from(users)
+      .where(eq(users.id, currentUser.id))
+      .limit(1),
     db
       .select({
         email: emailChangeRequests.newEmail,
@@ -41,6 +56,10 @@ export default async function ProfilePage({
     getCreditSummary(currentUser.id).catch(() => null),
   ])
 
+  if (!account) {
+    throw new Error('Data akun tidak ditemukan.')
+  }
+
   const googleNotice = googleParam === 'connected'
     ? { kind: 'connected' as const, message: null as string | null }
     : googleParam === 'error'
@@ -50,14 +69,14 @@ export default async function ProfilePage({
   return (
     <ProfileSettingsForm
       account={{
-        fullName: currentUser.fullName?.trim() || currentUser.email.split('@')[0] || 'Pengguna',
-        email: currentUser.email,
-        emailVerified: Boolean(currentUser.emailVerifiedAt),
-        updatedAt: currentUser.updatedAt.toISOString(),
+        fullName: account.fullName?.trim() || account.email.split('@')[0] || 'Pengguna',
+        email: account.email,
+        emailVerified: Boolean(account.emailVerifiedAt),
+        updatedAt: account.updatedAt.toISOString(),
       }}
       leaderboard={{
-        visible: currentUser.leaderboardVisible,
-        alias: currentUser.leaderboardAlias,
+        visible: account.leaderboardVisible,
+        alias: account.leaderboardAlias,
       }}
       plan={{
         name: plan?.hasPackage ? 'Langkah Go' : 'Free',
@@ -69,13 +88,13 @@ export default async function ProfilePage({
         expiresAt: pendingEmail.expiresAt.toISOString(),
       } : null}
       googleAccount={{
-        linked: currentUser.hasGoogle,
-        hasPassword: currentUser.hasPassword,
+        linked: Boolean(account.googleSub),
+        hasPassword: Boolean(account.passwordHash),
         available: isGoogleOAuthConfigured(),
       }}
       googleNotice={googleNotice}
       creditBalance={credits?.totalCredits ?? 0}
-      isAdmin={isAdminEmail(currentUser.email)}
+      isAdmin={isAdminEmail(account.email)}
     />
   )
 }

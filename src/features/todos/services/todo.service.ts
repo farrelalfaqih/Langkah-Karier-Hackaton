@@ -18,9 +18,27 @@ import { ResumeContentSchema } from '@/features/resume-builder/schemas/resume.sc
 import type { ResumeContent } from '@/features/resume-builder/types'
 import { analysisHasDraftSource } from '@/features/analysis/lib/cv-storage'
 import { resolveChecklistForAnalysisResult } from '@/features/analysis/lib/v5-checklist'
-import type { LearningContent } from '@/features/learning/types'
-import { isAttemptReviewLocked } from '@/features/tryouts/simulation'
-import { findSubtopic } from '@/features/tryouts/subtopics'
+import { isFeatureEnabled } from '@/lib/features'
+
+type LearningContent = {
+  modules?: Array<{ lessons?: unknown[]; quiz?: unknown }>
+}
+
+function isAttemptReviewLocked(
+  exam: { mode?: string | null; simulationOpensAt?: Date | null; simulationClosesAt?: Date | null },
+  attempt: { isRanked?: boolean | null },
+  now: Date,
+): boolean {
+  if (!isFeatureEnabled('tryouts')) return true
+  if (exam.mode !== 'simulation' || !attempt.isRanked) return false
+  if (!exam.simulationClosesAt) return false
+  return now < exam.simulationClosesAt
+}
+
+function findSubtopic(slug: string): { groupName?: string; name: string } | null {
+  if (!slug) return null
+  return { name: slug }
+}
 import { diffWibDays, wibDayKey, wibStartOfDay } from '@/lib/wib-date'
 import {
   evaluateExperienceBulletNeedsFix,

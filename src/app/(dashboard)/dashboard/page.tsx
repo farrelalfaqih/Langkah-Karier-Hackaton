@@ -14,12 +14,13 @@ import {
 } from '@/components/dashboard/dashboard-summary'
 import { db } from '@/db'
 import { analyses as analysesTable } from '@/db/schema/analyses'
+import { users } from '@/db/schema/auth'
 import { learningCourses, learningCourseVersions, learningEnrollments } from '@/db/schema/learning'
 import { resumes } from '@/db/schema/resumes'
 import { tryoutAttempts, tryoutExams } from '@/db/schema/tryouts'
 import type { AnalysisResult } from '@/features/analysis/types/analysis.types'
 import { getAnalysisScore } from '@/features/analysis/utils/analysis.mapper'
-import { requireSessionUser } from '@/features/auth/server'
+import { requireUser } from '@/features/auth/server'
 import { listJobApplications } from '@/features/job-applications/services/job-application.service'
 import { getResumeAiPassSummary } from '@/features/resume-builder/services/resume-ai-pass.service'
 import { getFocusDashboardOverview } from '@/features/todos/services/todo.service'
@@ -42,27 +43,11 @@ function formatWibDateTime(value: Date) {
   return new Date(value).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })
 }
 
-async function safeDashboardQuery<T>(
-  label: string,
-  query: Promise<T>,
-  fallback: T,
-): Promise<T> {
-  try {
-    return await query
-  } catch (error) {
-    console.error(
-      `DASHBOARD_QUERY_FAILED:${label}`,
-      error instanceof Error ? error.message : error,
-    )
-    return fallback
-  }
-}
-
 export default async function DashboardPage() {
-  const user = await requireSessionUser('/dashboard')
+  const user = await requireUser('/dashboard')
   const notDeleted = and(eq(analysesTable.userId, user.id), isNull(analysesTable.deletedAt))
 
-  const [recentRows, completedRows, activeRows, credits, aiPass, focusOverview, applications, resumeCounts, recentResumeRows, tryoutRows, courseRows] = await Promise.all([
+  const [recentRows, completedRows, activeRows, credits, aiPass, focusOverview, applications, resumeCounts, recentResumeRows, account, tryoutRows, courseRows] = await Promise.all([
     // 3 analisis terakhir tanpa memuat laporan dan teks CV.
     db.select({
       id: analysesTable.id,
@@ -72,104 +57,86 @@ export default async function DashboardPage() {
       createdAt: analysesTable.createdAt,
     }).from(analysesTable).where(notDeleted).orderBy(desc(analysesTable.createdAt)).limit(3),
     // Laporan hanya untuk 5 analisis selesai terakhir (skor & tren).
-    safeDashboardQuery(
-      'completed-analyses',
-      db.select({
-        id: analysesTable.id,
-        result: analysesTable.result,
-        cvFilename: analysesTable.cvFilename,
-        targetRole: analysesTable.targetRole,
-        createdAt: analysesTable.createdAt,
+    db.select({
+      id: analysesTable.id,
+      result: analysesTable.result,
+      cvFilename: analysesTable.cvFilename,
+      targetRole: analysesTable.targetRole,
+      createdAt: analysesTable.createdAt,
+    })
+      .from(analysesTable)
+      .where(and(notDeleted, eq(analysesTable.status, 'completed')))
+      .orderBy(desc(analysesTable.createdAt))
+      .limit(5)
+      .catch(() => []),
+    db.select({ id: analysesTable.id })
+      .from(analysesTable)
+      .where(and(notDeleted, or(
+        inArray(analysesTable.status, ACTIVE_ANALYSIS_STATUSES),
+        and(eq(analysesTable.status, 'failed'), eq(analysesTable.accessMethod, 'credit')),
+      )))
+      .orderBy(desc(analysesTable.createdAt))
+      .limit(1)
+      .catch(() => []),
+    getCreditSummary(user.id).catch(() => null),
+    getResumeAiPassSummary(user.id).catch(() => null),
+    getFocusDashboardOverview(user.id).catch(() => null),
+    listJobApplications(user.id).catch(() => null),
+    db.select({ count: sql<number>`count(*)::int` }).from(resumes).where(and(eq(resumes.userId, user.id), isNull(resumes.deletedAt))).catch(() => null),
+    db.select({
+      id: resumes.id,
+      title: resumes.title,
+      updatedAt: resumes.updatedAt,
+    })
+      .from(resumes)
+      .where(and(eq(resumes.userId, user.id), isNull(resumes.deletedAt)))
+      .orderBy(desc(resumes.updatedAt))
+      .limit(3)
+      .catch(() => []),
+    db.select({ fullName: users.fullName }).from(users).where(eq(users.id, user.id)).limit(1),
+    db
+      .select({
+        attemptId: tryoutAttempts.id,
+        status: tryoutAttempts.status,
+        examTitle: tryoutExams.title,
+        examSlug: tryoutExams.slug,
+        score: sql<number | null>`(${tryoutAttempts.result}->>'score')::int`,
+        points: sql<number | null>`(${tryoutAttempts.result}->>'points')::int`,
+        maxPoints: sql<number | null>`(${tryoutAttempts.result}->>'maxPoints')::int`,
+        passed: sql<boolean | null>`(${tryoutAttempts.result}->>'passed')::boolean`,
+        updatedAt: tryoutAttempts.updatedAt,
       })
-        .from(analysesTable)
-        .where(and(notDeleted, eq(analysesTable.status, 'completed')))
-        .orderBy(desc(analysesTable.createdAt))
-        .limit(5),
-      [],
-    ),
-    safeDashboardQuery(
-      'active-analyses',
-      db.select({ id: analysesTable.id })
-        .from(analysesTable)
-        .where(and(notDeleted, or(
-          inArray(analysesTable.status, ACTIVE_ANALYSIS_STATUSES),
-          and(eq(analysesTable.status, 'failed'), eq(analysesTable.accessMethod, 'credit')),
-        )))
-        .orderBy(desc(analysesTable.createdAt))
-        .limit(1),
-      [],
-    ),
-    safeDashboardQuery('credits', getCreditSummary(user.id), null),
-    safeDashboardQuery('ai-pass', getResumeAiPassSummary(user.id), null),
-    safeDashboardQuery('focus-overview', getFocusDashboardOverview(user.id), null),
-    safeDashboardQuery('applications', listJobApplications(user.id), null),
-    safeDashboardQuery(
-      'resume-count',
-      db.select({ count: sql<number>`count(*)::int` }).from(resumes).where(and(eq(resumes.userId, user.id), isNull(resumes.deletedAt))),
-      null,
-    ),
-    safeDashboardQuery(
-      'recent-resumes',
-      db.select({
-        id: resumes.id,
-        title: resumes.title,
-        updatedAt: resumes.updatedAt,
-      })
-        .from(resumes)
-        .where(and(eq(resumes.userId, user.id), isNull(resumes.deletedAt)))
-        .orderBy(desc(resumes.updatedAt))
-        .limit(3),
-      [],
-    ),
-    safeDashboardQuery(
-      'tryouts',
-      db
-        .select({
-          attemptId: tryoutAttempts.id,
-          status: tryoutAttempts.status,
-          examTitle: tryoutExams.title,
-          examSlug: tryoutExams.slug,
-          score: sql<number | null>`(${tryoutAttempts.result}->>'score')::int`,
-          points: sql<number | null>`(${tryoutAttempts.result}->>'points')::int`,
-          maxPoints: sql<number | null>`(${tryoutAttempts.result}->>'maxPoints')::int`,
-          passed: sql<boolean | null>`(${tryoutAttempts.result}->>'passed')::boolean`,
-          updatedAt: tryoutAttempts.updatedAt,
-        })
-        .from(tryoutAttempts)
-        .innerJoin(tryoutExams, eq(tryoutAttempts.examId, tryoutExams.id))
-        .where(and(eq(tryoutAttempts.userId, user.id), eq(tryoutExams.status, 'published')))
-        .orderBy(desc(tryoutAttempts.updatedAt))
-        .limit(3),
-      null,
-    ),
+      .from(tryoutAttempts)
+      .innerJoin(tryoutExams, eq(tryoutAttempts.examId, tryoutExams.id))
+      .where(and(eq(tryoutAttempts.userId, user.id), eq(tryoutExams.status, 'published')))
+      .orderBy(desc(tryoutAttempts.updatedAt))
+      .limit(3)
+      .catch(() => null),
     // Kelas aktif terakhir dibuka + jumlah materi selesai / total materi.
-    safeDashboardQuery(
-      'courses',
-      db
-        .select({
-          title: learningCourses.title,
-          slug: learningCourses.slug,
-          lastOpenedAt: learningEnrollments.lastOpenedAt,
-          totalLessons: sql<number>`(
-            select coalesce(sum(jsonb_array_length(coalesce(m->'lessons', '[]'::jsonb))), 0)::int
-            from jsonb_array_elements(coalesce(${learningCourseVersions.content}->'modules', '[]'::jsonb)) as m
-          )`,
-          doneLessons: sql<number>`(
-            select count(*)::int from learning_lesson_progress p where p.enrollment_id = ${learningEnrollments.id}
-          )`,
-        })
-        .from(learningEnrollments)
-        .innerJoin(learningCourses, eq(learningCourses.id, learningEnrollments.courseId))
-        .innerJoin(learningCourseVersions, eq(learningCourseVersions.id, learningEnrollments.courseVersionId))
-        .where(and(
-          eq(learningEnrollments.userId, user.id),
-          eq(learningEnrollments.status, 'active'),
-          eq(learningCourses.status, 'published'),
-        ))
-        .orderBy(desc(learningEnrollments.lastOpenedAt))
-        .limit(1),
-      null,
-    ),
+    db
+      .select({
+        title: learningCourses.title,
+        slug: learningCourses.slug,
+        lastOpenedAt: learningEnrollments.lastOpenedAt,
+        totalLessons: sql<number>`(
+          select coalesce(sum(jsonb_array_length(coalesce(m->'lessons', '[]'::jsonb))), 0)::int
+          from jsonb_array_elements(coalesce(${learningCourseVersions.content}->'modules', '[]'::jsonb)) as m
+        )`,
+        doneLessons: sql<number>`(
+          select count(*)::int from learning_lesson_progress p where p.enrollment_id = ${learningEnrollments.id}
+        )`,
+      })
+      .from(learningEnrollments)
+      .innerJoin(learningCourses, eq(learningCourses.id, learningEnrollments.courseId))
+      .innerJoin(learningCourseVersions, eq(learningCourseVersions.id, learningEnrollments.courseVersionId))
+      .where(and(
+        eq(learningEnrollments.userId, user.id),
+        eq(learningEnrollments.status, 'active'),
+        eq(learningCourses.status, 'published'),
+      ))
+      .orderBy(desc(learningEnrollments.lastOpenedAt))
+      .limit(1)
+      .catch(() => null),
   ])
 
   const scoreById = new Map(completedRows.map(row => [row.id, getAnalysisScore(row.result as AnalysisResult | null)]))
@@ -276,7 +243,7 @@ export default async function DashboardPage() {
   const recentActivities = sortRecentActivities(activityItems, 3)
 
   return <DashboardOverview
-    displayName={user.fullName?.trim() || user.email?.split('@')[0] || 'Kamu'}
+    displayName={account[0]?.fullName?.trim() || user.email?.split('@')[0] || 'Kamu'}
     timeOfDay={wibTimeOfDay()}
     credits={credits?.totalCredits ?? null}
     goPass={{

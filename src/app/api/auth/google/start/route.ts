@@ -6,7 +6,6 @@ import { safeAuthNext } from '@/features/auth/utils/auth-navigation'
 import {
   GOOGLE_OAUTH_STATE_COOKIE,
   GOOGLE_OAUTH_STATE_TTL_SECONDS,
-  buildGoogleAppUrl,
   buildGoogleAuthorizationUrl,
   codeChallengeS256,
   encodeGoogleOauthFlow,
@@ -22,7 +21,7 @@ export const runtime = 'nodejs'
 export async function GET(request: NextRequest) {
   const loginWithError = (message: string) =>
     NextResponse.redirect(
-      buildGoogleAppUrl(`/login?error=${encodeURIComponent(message)}`, request.url),
+      new URL(`/login?error=${encodeURIComponent(message)}`, request.url),
     )
 
   try {
@@ -45,7 +44,7 @@ export async function GET(request: NextRequest) {
     // Sudah login? Tidak perlu alur Google lagi.
     const current = await getCurrentUser()
     if (current) {
-      return NextResponse.redirect(buildGoogleAppUrl(next, request.url))
+      return NextResponse.redirect(new URL(next, request.url))
     }
 
     const state = generateState()
