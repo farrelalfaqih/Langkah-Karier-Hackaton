@@ -52,7 +52,7 @@ function Copy-BatchItem {
 - [x] **Step 7:** CV Builder / Resume Builder (`resume-builder`)
 - [x] **Step 8:** Lowongan Kerja & Tracker Lamaran (`jobs`, `job-applications`)
 - [x] **Step 9:** Tryout SKD & Simulasi (`tryouts`)
-- [ ] **Step 10:** Kelas / Learning & Bootcamp / Training (`learning`, `training`)
+- [x] **Step 10:** Kelas / Learning & Bootcamp / Training (`learning`, `training`)
 - [ ] **Step 11:** Blog & Artikel (`blog`)
 - [ ] **Step 12:** Admin Panel (`admin`)
 - [ ] **Step 13:** Docs & Deploy / Ops *(Opsional)*

@@ -1,11 +1,8 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 
+import type { LearningContent } from '@/features/learning/types'
 import { users } from './auth'
-
-type LearningContent = {
-  modules: unknown[]
-}
 
 export const learningCategories = pgTable('learning_categories', {
   id: uuid('id').defaultRandom().primaryKey(),
