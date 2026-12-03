@@ -151,6 +151,12 @@ export const tryoutQuestions = pgTable('tryout_questions', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   index('tryout_questions_topic_status_idx').on(table.topicId, table.status),
+  index('tryout_questions_question_image_idx')
+    .on(table.questionImageId)
+    .where(sql`${table.questionImageId} IS NOT NULL`),
+  index('tryout_questions_explanation_image_idx')
+    .on(table.explanationImageId)
+    .where(sql`${table.explanationImageId} IS NOT NULL`),
   check('tryout_questions_type_check', sql`${table.questionType} IN ('single_correct', 'weighted_choice')`),
   check('tryout_questions_status_check', sql`${table.status} IN ('active', 'archived')`),
 ])
