@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
+import { NextResponse } from 'next/server'
 
 import {
   getSession,
@@ -64,4 +65,31 @@ export async function requireAdmin(): Promise<AuthenticatedUser> {
   }
 
   return user
+}
+
+export type AdminApiAuthResult =
+  | { ok: true; user: AuthenticatedUser }
+  | { ok: false; response: NextResponse }
+
+export async function requireAdminApi(): Promise<AdminApiAuthResult> {
+  const user = await getCurrentUser()
+  if (!user) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: 'Tidak terautentikasi.' },
+        { status: 401 },
+      ),
+    }
+  }
+  if (!isAdminEmail(user.email)) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: 'Akses ditolak.' },
+        { status: 403 },
+      ),
+    }
+  }
+  return { ok: true, user }
 }

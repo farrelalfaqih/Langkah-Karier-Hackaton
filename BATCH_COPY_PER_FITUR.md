@@ -54,7 +54,7 @@ function Copy-BatchItem {
 - [x] **Step 9:** Tryout SKD & Simulasi (`tryouts`)
 - [x] **Step 10:** Kelas / Learning & Bootcamp / Training (`learning`, `training`)
 - [x] **Step 11:** Blog & Artikel (`blog`)
-- [ ] **Step 12:** Admin Panel (`admin`)
+- [x] **Step 12:** Admin Panel (`admin`)
 - [ ] **Step 13:** Docs & Deploy / Ops *(Opsional)*
 
 ---
